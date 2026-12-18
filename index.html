@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portfolio Dashboard</title>
+<style>
+  :root { --bg:#0f1419; --card:#1a212b; --line:#2a3440; --tx:#e6edf3; --mut:#8b98a5; --up:#2ecc8f; --dn:#ff6b6b; --ac:#5aa9ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 system-ui,sans-serif; background:var(--bg); color:var(--tx); }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:16px 24px; border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:99px; background:#3a2f12; color:#f5c451; }
+  .badge.live { background:#12392a; color:var(--up); }
+  button, label.btn { background:var(--card); color:var(--tx); border:1px solid var(--line); padding:7px 12px; border-radius:6px; cursor:pointer; font:inherit; }
+  button:hover, label.btn:hover { border-color:var(--ac); }
+  main { padding:24px; max-width:1200px; margin:auto; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .kpi .l { color:var(--mut); font-size:12px; }
+  .kpi .v { font-size:22px; font-weight:600; margin-top:4px; }
+  .grid { display:grid; grid-template-columns:1fr 2fr; gap:12px; margin-bottom:16px; }
+  @media (max-width:800px){ .grid { grid-template-columns:1fr; } }
+  h2 { font-size:14px; margin:0 0 12px; color:var(--mut); font-weight:600; }
+  .up { color:var(--up); } .dn { color:var(--dn); }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:8px 10px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--mut); font-weight:500; cursor:pointer; user-select:none; }
+  th:hover { color:var(--tx); }
+  .scroll { overflow-x:auto; }
+  .legend { display:flex; flex-direction:column; gap:6px; margin-top:12px; }
+  .legend div { display:flex; justify-content:space-between; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; }
+  .bar { height:8px; border-radius:4px; background:var(--line); overflow:hidden; min-width:80px; }
+  .bar i { display:block; height:100%; background:var(--ac); }
+  .empty { color:var(--mut); padding:24px; text-align:center; }
+  input[type=search] { background:var(--bg); color:var(--tx); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Portfolio Dashboard <span id="src" class="badge">sample data</span></h1></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <label class="btn">Import JSON / CSV<input id="file" type="file" accept=".json,.csv" hidden></label>
+    <button id="sample">Load sample</button>
+    <button id="export">Export JSON</button>
+    <button id="clear">Clear</button>
+  </div>
+</header>
+<main>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid">
+    <div class="card"><h2>Allocation</h2><div id="donut"></div><div class="legend" id="legend"></div></div>
+    <div class="card"><h2>Top gainers &amp; losers (by P&amp;L %)</h2><div id="movers"></div></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h2 style="margin:0">Holdings</h2>
+      <input id="q" type="search" placeholder="Filter symbol / sector">
+    </div>
+    <div class="scroll"><table id="tbl"></table></div>
+  </div>
+  <p style="color:var(--mut);font-size:12px">Data stays in your browser (saved to localStorage). Not investment advice.</p>
+</main>
+<script>
+// Holding shape: { symbol, name, sector, qty, avgPrice, ltp }
+const SAMPLE = [
+  {symbol:"RELIANCE", name:"Reliance Industries", sector:"Energy", qty:20, avgPrice:2400, ltp:2890},
+  {symbol:"TCS", name:"Tata Consultancy", sector:"IT", qty:10, avgPrice:3300, ltp:3950},
+  {symbol:"HDFCBANK", name:"HDFC Bank", sector:"Financials", qty:40, avgPrice:1550, ltp:1620},
+  {symbol:"INFY", name:"Infosys", sector:"IT", qty:30, avgPrice:1500, ltp:1480},
+  {symbol:"ITC", name:"ITC", sector:"FMCG", qty:100, avgPrice:420, ltp:465},
+  {symbol:"TATAMOTORS", name:"Tata Motors", sector:"Auto", qty:50, avgPrice:900, ltp:780},
+];
+const KEY = "portfolio.v1";
+let state = { holdings: [], live:false }, sort = {k:"value", d:-1}, filter = "";
+const $ = s => document.querySelector(s);
+const inr = n => "₹" + n.toLocaleString("en-IN", {maximumFractionDigits:2});
+const pct = n => (n>=0?"+":"") + n.toFixed(2) + "%";
+const cls = n => n>=0 ? "up" : "dn";
+const COLORS = ["#5aa9ff","#2ecc8f","#f5c451","#ff6b6b","#b78cff","#4fd1c5","#ff9f5a","#9aa5b1"];
+
+function enrich(h) {
+  const invested = h.qty*h.avgPrice, value = h.qty*h.ltp, pnl = value-invested;
+  return {...h, invested, value, pnl, pnlPct: invested ? pnl/invested*100 : 0};
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.holdings) state = s; else state = {holdings:SAMPLE, live:false}; } catch { state = {holdings:SAMPLE, live:false}; } }
+
+function render() {
+  const rows = state.holdings.map(enrich);
+  const inv = rows.reduce((a,r)=>a+r.invested,0), val = rows.reduce((a,r)=>a+r.value,0), pnl = val-inv;
+  const best = [...rows].sort((a,b)=>b.pnlPct-a.pnlPct)[0];
+  $("#src").textContent = state.live ? "imported" : "sample data";
+  $("#src").className = "badge" + (state.live ? " live" : "");
+  $("#kpis").innerHTML = [
+    ["Current value", inr(val), ""], ["Invested", inr(inv), ""],
+    ["Total P&L", inr(pnl), cls(pnl)], ["Returns", inv ? pct(pnl/inv*100) : "–", cls(pnl)],
+    ["Holdings", rows.length, ""], ["Best performer", best ? `${best.symbol} ${pct(best.pnlPct)}` : "–", best ? cls(best.pnlPct) : ""],
+  ].map(([l,v,c])=>`<div class="card kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div></div>`).join("");
+
+  // allocation by sector
+  const bySector = {};
+  rows.forEach(r => bySector[r.sector||"Other"] = (bySector[r.sector||"Other"]||0) + r.value);
+  const sectors = Object.entries(bySector).sort((a,b)=>b[1]-a[1]);
+  let acc = 0; const R = 70, C = 2*Math.PI*R;
+  const arcs = sectors.map(([,v],i) => {
+    const f = val ? v/val : 0, d = `<circle r="${R}" cx="90" cy="90" fill="none" stroke="${COLORS[i%COLORS.length]}" stroke-width="28" stroke-dasharray="${f*C} ${C}" stroke-dashoffset="${-acc*C}" transform="rotate(-90 90 90)"/>`;
+    acc += f; return d;
+  }).join("");
+  $("#donut").innerHTML = val ? `<svg viewBox="0 0 180 180" width="180" style="display:block;margin:auto">${arcs}<text x="90" y="95" text-anchor="middle" fill="#e6edf3" font-size="13">${sectors.length} sectors</text></svg>` : `<div class="empty">No holdings</div>`;
+  $("#legend").innerHTML = sectors.map(([s,v],i)=>`<div><span><span class="dot" style="background:${COLORS[i%COLORS.length]}"></span>${s}</span><span>${(v/val*100).toFixed(1)}%</span></div>`).join("");
+
+  // movers
+  const mv = [...rows].sort((a,b)=>b.pnlPct-a.pnlPct), maxAbs = Math.max(1,...rows.map(r=>Math.abs(r.pnlPct)));
+  $("#movers").innerHTML = rows.length ? mv.map(r=>`<div style="display:flex;align-items:center;gap:10px;margin:6px 0"><span style="width:100px">${r.symbol}</span><div class="bar" style="flex:1"><i style="width:${Math.abs(r.pnlPct)/maxAbs*100}%;background:var(--${r.pnl>=0?'up':'dn'})"></i></div><span class="${cls(r.pnl)}" style="width:70px;text-align:right">${pct(r.pnlPct)}</span></div>`).join("") : `<div class="empty">No holdings</div>`;
+
+  // table
+  const cols = [["symbol","Symbol"],["sector","Sector"],["qty","Qty"],["avgPrice","Avg"],["ltp","LTP"],["invested","Invested"],["value","Value"],["pnl","P&L"],["pnlPct","P&L %"],["w","Weight"]];
+  const q = filter.toLowerCase();
+  const view = rows.filter(r=>!q||r.symbol.toLowerCase().includes(q)||(r.sector||"").toLowerCase().includes(q))
+    .map(r=>({...r, w: val ? r.value/val*100 : 0}))
+    .sort((a,b)=>{ const x=a[sort.k], y=b[sort.k]; return (typeof x==="string" ? x.localeCompare(y) : x-y)*sort.d; });
+  $("#tbl").innerHTML = `<thead><tr>${cols.map(([k,l])=>`<th data-k="${k}">${l}${sort.k===k?(sort.d>0?" ▲":" ▼"):""}</th>`).join("")}</tr></thead><tbody>` +
+    view.map(r=>`<tr><td title="${r.name||""}">${r.symbol}</td><td>${r.sector||""}</td><td>${r.qty}</td><td>${inr(r.avgPrice)}</td><td>${inr(r.ltp)}</td><td>${inr(r.invested)}</td><td>${inr(r.value)}</td><td class="${cls(r.pnl)}">${inr(r.pnl)}</td><td class="${cls(r.pnl)}">${pct(r.pnlPct)}</td><td><div class="bar"><i style="width:${r.w}%"></i></div></td></tr>`).join("") + `</tbody>`;
+  document.querySelectorAll("th").forEach(th=>th.onclick=()=>{ const k=th.dataset.k; sort = {k, d: sort.k===k ? -sort.d : -1}; render(); });
+}
+
+// ---- parsing: accepts array, or {holdings:[...]}; field names are matched loosely ----
+function pick(o, names) { for (const n of names) for (const k of Object.keys(o)) if (k.toLowerCase().replace(/[^a-z]/g,"")===n) return o[k]; }
+function normalize(list) {
+  return list.map(o => ({
+    symbol: String(pick(o,["symbol","ticker","tradingsymbol","stock","scrip"]) ?? "").toUpperCase(),
+    name: pick(o,["name","companyname","company"]) ?? "",
+    sector: pick(o,["sector","industry"]) ?? "Other",
+    qty: +pick(o,["qty","quantity","units","shares"]),
+    avgPrice: +pick(o,["avgprice","averageprice","avgcost","buyprice","avgbuyprice","averagecost"]),
+    ltp: +pick(o,["ltp","price","lastprice","currentprice","cmp"]),
+  })).filter(h => h.symbol && isFinite(h.qty) && isFinite(h.avgPrice) && isFinite(h.ltp));
+}
+function parseCSV(t) {
+  const [head, ...lines] = t.trim().split(/\r?\n/);
+  const keys = head.split(",").map(s=>s.trim());
+  return lines.map(l => Object.fromEntries(l.split(",").map((v,i)=>[keys[i], v.trim()])));
+}
+$("#file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const t = await f.text();
+  try {
+    let data = f.name.endsWith(".csv") ? parseCSV(t) : JSON.parse(t);
+    if (!Array.isArray(data)) data = data.holdings || data.data || [];
+    const h = normalize(data);
+    if (!h.length) throw new Error("no valid holdings (need symbol, qty, avgPrice, ltp)");
+    state = {holdings:h, live:true}; save(); render();
+  } catch (err) { alert("Import failed: " + err.message); }
+  e.target.value = "";
+};
+$("#sample").onclick = () => { state = {holdings:SAMPLE, live:false}; save(); render(); };
+$("#clear").onclick = () => { state = {holdings:[], live:true}; save(); render(); };
+$("#export").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state.holdings,null,2)],{type:"application/json"}));
+  a.download = "portfolio.json"; a.click();
+};
+$("#q").oninput = e => { filter = e.target.value; render(); };
+load(); render();
+</script>
+</body>
+</html>
