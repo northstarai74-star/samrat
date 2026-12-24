@@ -9,15 +9,22 @@ import datetime as dt
 import json
 import os
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import server
+import trades
+
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "portfolio.json"
 STATE = ROOT / "data" / "state.js"
 SENT = ROOT / "data" / "sent.json"
+TRADES = ROOT / "data" / "trades.json"
+LOCK = threading.RLock()
+last_brief = None
 
 
 def fetch_quote(symbol):
@@ -140,7 +147,14 @@ def briefing(symbols, alerts):
 
 
 def run(with_brief=False):
-    config = json.loads(CONFIG.read_text())
+    with LOCK:
+        return check(with_brief)
+
+
+def check(with_brief):
+    global last_brief
+    saved = trades.load(TRADES)
+    config, booked = trades.apply(json.loads(CONFIG.read_text()), saved)
     quotes, errors, fx = {}, [], None
     for sym in [p["symbol"] for p in config["positions"]] + ["INR=X"]:
         try:
@@ -162,7 +176,9 @@ def run(with_brief=False):
             errors.append(f"briefing: {e}")
 
     state = {"updated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "fx": fx,
-             "config": config, "rows": rows, "alerts": alerts, "brief": brief, "errors": errors}
+             "config": config, "rows": rows, "alerts": alerts, "brief": brief or last_brief, "errors": errors,
+             "trades": saved, "booked_inr": booked}
+    last_brief = brief or last_brief
     STATE.parent.mkdir(exist_ok=True)
     STATE.write_text("window.AGENT_STATE = " + json.dumps(state, indent=1) + ";\n")
 
@@ -183,10 +199,21 @@ def run(with_brief=False):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--loop", type=int, metavar="MINUTES", help="keep checking every N minutes")
+    ap.add_argument("--serve", action="store_true",
+                    help="open the dashboard on a local address where you can add trades")
+    ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--brief", action="store_true", help="add an AI news briefing (first run only in --loop)")
     args = ap.parse_args()
     ok = run(args.brief)
+    if args.serve:
+        httpd = server.make(args.port, ROOT, CONFIG, TRADES, LOCK, run)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        print(f"Dashboard: http://localhost:{args.port}  (Ctrl+C to stop)")
+        args.loop = args.loop or 15
     while args.loop:
         time.sleep(args.loop * 60)
-        run()
+        try:
+            run()
+        except Exception as e:  # keep watching if one check fails
+            print(f"check failed: {e}", file=sys.stderr)
     sys.exit(0 if ok else 1)

@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="300">
 <title>US Portfolio Tracker</title>
 <style>
   :root { --bg:#0f1419; --card:#1a212b; --line:#2a3440; --tx:#e6edf3; --mut:#8b98a5; --up:#2ecc8f; --dn:#ff6b6b; --ac:#5aa9ff; }
@@ -18,6 +17,10 @@
   th:first-child,td:first-child { text-align:left; } th { color:var(--mut); font-weight:500; }
   .scroll { overflow-x:auto; }
   .tag { display:inline-block; min-width:52px; font-weight:700; }
+  form { display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:8px; }
+  form label { display:flex; flex-direction:column; font-size:12px; color:var(--mut); }
+  input,select,button { background:var(--bg); color:var(--tx); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font:inherit; color-scheme:dark; }
+  input[type=number] { width:120px; } button { cursor:pointer; } button:hover { border-color:var(--ac); }
   .SELL { color:var(--dn); } .BUY { color:var(--up); } .WATCH { color:#f5c451; }
 </style>
 </head>
@@ -28,6 +31,20 @@
   <div class="kpis" id="kpis"></div>
   <div class="card"><h2>Agent signals</h2><div id="alerts"></div></div>
   <div class="card scroll"><h2>Plan vs actual</h2><table id="tbl"></table></div>
+  <div class="card scroll"><h2>Add a trade</h2>
+    <form id="trade">
+      <label>Date<input name="date" type="date" required></label>
+      <label>Buy / Sell<select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+      <label>Stock<select name="symbol" required></select></label>
+      <label>Quantity<input name="qty" type="number" step="any" min="0" required></label>
+      <label>Price per share ($)<input name="price_usd" type="number" step="any" min="0" required></label>
+      <label>Total paid / received (₹)<input name="amount_inr" type="number" step="any" min="0" required></label>
+      <button>Add trade</button>
+    </form>
+    <div id="msg" class="dn"></div>
+    <table id="trades"></table>
+    <button id="undo" type="button" hidden>Undo last trade</button>
+  </div>
   <div class="card" id="briefCard" hidden><h2>AI briefing</h2><div id="brief" style="white-space:pre-wrap"></div></div>
   <p class="mut">Alerts only, no orders are placed. Prices may be delayed. Not investment advice. <a href="index.html">Indian holdings dashboard</a></p>
 </main>
@@ -40,7 +57,7 @@ const inr = n => n == null ? "–" : "₹" + Math.round(n).toLocaleString("en-IN
 const usd = n => n == null ? "–" : "$" + n.toFixed(2);
 
 if (!S) {
-  $("meta").innerHTML = "No data yet. Run <code>python3 agent/watch.py</code>, then reload.";
+  $("meta").innerHTML = "No data yet. Run <code>python3 agent/watch.py --serve</code>, then open the address it prints.";
 } else {
   const c = S.config;
   const parked = c.parked.reduce((a, p) => a + p.value_inr, 0);
@@ -52,8 +69,8 @@ if (!S) {
     (S.errors.length ? ` · ${S.errors.length} fetch error(s): ${S.errors.join("; ")}` : "");
   $("kpis").innerHTML = [
     ["Capital", inr(c.capital_inr), ""], ["Gold + HDFC", inr(parked), ""], ["Invested in US", inr(invested), ""],
-    ["US value", inr(value), ""], ["US P&L", inr(pnl), pnl > 0 ? "up" : pnl < 0 ? "dn" : ""],
-    ["Cash not yet invested", inr(c.capital_inr - c.parked.reduce((a, p) => a + p.invested_inr, 0) - invested), ""],
+    ["US value", inr(value), ""], ["Booked P&L", inr(S.booked_inr), S.booked_inr > 0 ? "up" : S.booked_inr < 0 ? "dn" : ""], ["US P&L", inr(pnl), pnl > 0 ? "up" : pnl < 0 ? "dn" : ""],
+    ["Cash not yet invested", inr(c.capital_inr - c.parked.reduce((a, p) => a + p.invested_inr, 0) - invested + S.booked_inr), ""],
   ].map(([l, v, k]) => `<div class="card"><div class="mut">${l}</div><div class="v ${k}">${v}</div></div>`).join("");
   $("alerts").innerHTML = S.alerts.length
     ? S.alerts.map(a => `<div><span class="tag ${esc(a.kind)}">${esc(a.kind)}</span> ${esc(a.message)}</div>`).join("")
@@ -61,8 +78,40 @@ if (!S) {
   $("tbl").innerHTML = "<thead><tr>" + ["Stock","Target","Budget","Invested","Qty","Avg","Price","Value","Can still buy"].map(h => `<th>${h}</th>`).join("") + "</tr></thead><tbody>" +
     S.rows.map(r => `<tr><td title="${esc(r.name)}">${esc(r.symbol)}</td><td>${r.target_pct}%</td><td>${inr(r.budget_inr)}</td><td>${inr(r.invested_inr)}</td><td>${r.qty}</td><td>${usd(r.qty ? r.avg_usd : null)}</td><td>${usd(r.quote?.price)}</td><td>${inr(r.value_inr)}</td><td>${r.buyable_qty == null ? "–" : r.buyable_qty.toFixed(4) + " sh"}</td></tr>`).join("") +
     (c.unassigned_pct ? `<tr><td class="mut">Not decided</td><td>${c.unassigned_pct}%</td><td>${inr(c.capital_inr * c.unassigned_pct / 100)}</td><td colspan="6"></td></tr>` : "") + "</tbody>";
+  $("trade").symbol.innerHTML = c.positions.map(p => `<option>${esc(p.symbol)}</option>`).join("");
+  if (S.trades.length) {
+    $("trades").innerHTML = "<thead><tr>" + ["Date","Stock","Side","Qty","Price","Rupees"].map(h => `<th>${h}</th>`).join("") + "</tr></thead><tbody>" +
+      S.trades.slice().reverse().map(t => `<tr><td>${esc(t.date)}</td><td>${esc(t.symbol)}</td><td>${esc(t.side)}</td><td>${t.qty}</td><td>${usd(t.price_usd)}</td><td>${inr(t.amount_inr)}</td></tr>`).join("") + "</tbody>";
+    $("undo").hidden = false;
+  }
   if (S.brief) { $("briefCard").hidden = false; $("brief").textContent = S.brief; }
 }
+const form = $("trade");
+form.date.value = new Date().toLocaleDateString("en-CA");
+const canSave = location.protocol.startsWith("http") && !!S;
+if (!canSave) {
+  [...form.elements].forEach(e => e.disabled = true);
+  $("undo").disabled = true;
+  $("msg").innerHTML = "To add trades, run <code>python3 agent/watch.py --serve</code> and open the address it prints.";
+}
+async function send(path, body) {
+  $("msg").textContent = "Saving…";
+  [...form.querySelectorAll("button"), $("undo")].forEach(b => b.disabled = true);
+  try {
+    const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+    if (r.ok) return location.reload();
+    $("msg").textContent = (await r.json()).error;
+  } catch {
+    $("msg").textContent = "Could not reach the watcher. Is it still running?";
+  }
+  [...form.querySelectorAll("button"), $("undo")].forEach(b => b.disabled = false);
+}
+form.onsubmit = e => { e.preventDefault(); send("trade", Object.fromEntries(new FormData(form))); };
+$("undo").onclick = () => { if (confirm("Remove the last trade?")) send("undo", {}); };
+// Refresh every 5 minutes, but never while a trade is half typed.
+let typing = false;
+form.oninput = () => typing = true;
+setInterval(() => { if (!typing) location.reload(); }, 300000);
 </script>
 </body>
 </html>

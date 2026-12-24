@@ -20,12 +20,14 @@ Field names are matched loosely (`quantity`, `averagePrice`, `lastPrice`, ... al
 signals. **It only alerts. You place orders yourself in your broker app.**
 
 ```bash
-python3 agent/watch.py              # check once, then open us.html
+python3 agent/watch.py --serve      # dashboard at http://localhost:8000, checks every 15 minutes
+python3 agent/watch.py              # check once, then open us.html (view only)
 python3 agent/watch.py --loop 15    # keep checking every 15 minutes
 ```
 
-**After each buy or sell**, update that stock in `portfolio.json`: `qty`, `avg_usd` (average price in dollars) and
-`invested_inr` (rupees it cost you). Stop-loss and take-profit signals need `qty` and `avg_usd`.
+**After each buy or sell**, add it under **Add a trade** in the dashboard (needs `--serve`). Trades are saved in
+`data/trades.json` on your computer only and are not committed, so back that file up.
+Leave `qty`, `avg_usd` and `invested_inr` in `portfolio.json` at 0 unless you held shares before using the form.
 Change `rules` there to make signals tighter or looser; the defaults are placeholders, not recommendations.
 
 Optional:
