@@ -2,8 +2,9 @@
   "capital_inr": 50000,
   "parked": [{ "name": "Gold + HDFC", "invested_inr": 10000, "value_inr": 10000 }],
   "positions": [
-    { "symbol": "GOOGL", "name": "Alphabet", "target_pct": 60, "qty": 0, "avg_usd": 0, "invested_inr": 0 },
-    { "symbol": "NVDA",  "name": "Nvidia",   "target_pct": 20, "qty": 0, "avg_usd": 0, "invested_inr": 0 }
+    { "symbol": "GOOGL", "name": "Alphabet", "target_pct": 30, "qty": 0, "avg_usd": 0, "invested_inr": 0 },
+    { "symbol": "NVDA",  "name": "Nvidia",   "target_pct": 20, "qty": 0, "avg_usd": 0, "invested_inr": 0 },
+    { "symbol": "AAPL",  "name": "Apple",    "target_pct": 30, "qty": 0, "avg_usd": 0, "invested_inr": 0 }
   ],
   "unassigned_pct": 0,
   "rules": {
