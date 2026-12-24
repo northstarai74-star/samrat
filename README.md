@@ -1,7 +1,7 @@
 # Portfolio Dashboard
 
-Single-file dashboard (`index.html`): summary, concentration and loss alerts, sector/holding allocation,
-P&L by holding, and a sortable, filterable holdings table.
+Single-file dashboard (`index.html`): summary, highlights, portfolio map (size = value, colour = return),
+sector breakdown, profit and loss by holding, and a filterable holdings table. Light and dark themes.
 Open it in a browser; data stays in localStorage. It starts with **sample data** (marked by a badge).
 
 ## Load your INDmoney holdings
