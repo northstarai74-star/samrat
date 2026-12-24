@@ -161,7 +161,7 @@ $("#clear").onclick = () => { state = {holdings:[], live:true}; save(); render()
 $("#export").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(state.holdings,null,2)],{type:"application/json"}));
-  a.download = "portfolio.json"; a.click();
+  a.download = "holdings.json"; a.click();
 };
 $("#q").oninput = e => { filter = e.target.value; render(); };
 load(); render();
