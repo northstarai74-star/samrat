@@ -5,63 +5,92 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portfolio Dashboard</title>
 <style>
-  :root { --bg:#0f1419; --card:#1a212b; --line:#2a3440; --tx:#e6edf3; --mut:#8b98a5; --up:#2ecc8f; --dn:#ff6b6b; --ac:#5aa9ff; }
+  :root { --bg:#0f1419; --card:#1a212b; --line:#2a3440; --tx:#e6edf3; --mut:#8b98a5; --up:#2ecc8f; --dn:#ff6b6b; --ac:#5aa9ff; --warn:#f5c451; }
   * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.4 system-ui,sans-serif; background:var(--bg); color:var(--tx); }
-  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:16px 24px; border-bottom:1px solid var(--line); }
+  body { margin:0; font:14px/1.45 system-ui,sans-serif; background:var(--bg); color:var(--tx); font-variant-numeric:tabular-nums; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 24px; border-bottom:1px solid var(--line); }
   h1 { font-size:18px; margin:0; }
-  .badge { font-size:12px; padding:2px 8px; border-radius:99px; background:#3a2f12; color:#f5c451; }
+  h2 { font-size:12px; margin:0; color:var(--mut); font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+  .badge { font-size:12px; font-weight:500; padding:2px 8px; border-radius:99px; background:#3a2f12; color:var(--warn); vertical-align:middle; }
   .badge.live { background:#12392a; color:var(--up); }
-  button, label.btn { background:var(--card); color:var(--tx); border:1px solid var(--line); padding:7px 12px; border-radius:6px; cursor:pointer; font:inherit; }
+  .actions, .seg { display:flex; gap:8px; flex-wrap:wrap; }
+  button, label.btn, input[type=search], select { background:var(--card); color:var(--tx); border:1px solid var(--line); padding:6px 12px; border-radius:6px; font:inherit; }
+  button, label.btn { cursor:pointer; }
   button:hover, label.btn:hover { border-color:var(--ac); }
-  main { padding:24px; max-width:1200px; margin:auto; }
-  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
-  .kpi .l { color:var(--mut); font-size:12px; }
-  .kpi .v { font-size:22px; font-weight:600; margin-top:4px; }
-  .grid { display:grid; grid-template-columns:1fr 2fr; gap:12px; margin-bottom:16px; }
-  @media (max-width:800px){ .grid { grid-template-columns:1fr; } }
-  h2 { font-size:14px; margin:0 0 12px; color:var(--mut); font-weight:600; }
+  label.btn.primary { background:var(--ac); border-color:var(--ac); color:#08121f; font-weight:600; }
+  button[aria-pressed=true] { border-color:var(--ac); color:var(--ac); }
+  :focus-visible, label.btn:focus-within { outline:2px solid var(--ac); outline-offset:2px; }
+  .vh { position:absolute; width:1px; height:1px; opacity:0; }
+  main { padding:20px 24px; max-width:1200px; margin:auto; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; min-width:0; }
+  .head { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .kpis { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:12px; }
+  .kpi .v { font-size:24px; font-weight:600; margin-top:6px; }
+  .kpi.main .v { font-size:32px; }
+  .kpi .s { color:var(--mut); font-size:12px; margin-top:2px; }
+  .insights { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px; }
+  .insight { border-left:3px solid var(--line); background:var(--bg); border-radius:6px; padding:8px 12px; }
+  .insight.warn { border-color:var(--warn); } .insight.good { border-color:var(--up); } .insight.bad { border-color:var(--dn); }
+  .insight b { display:block; } .insight span { color:var(--mut); font-size:12px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:800px){ .grid, .kpis { grid-template-columns:1fr; } main, header { padding-left:12px; padding-right:12px; } }
   .up { color:var(--up); } .dn { color:var(--dn); }
+  .row { display:grid; grid-template-columns:110px 1fr 120px; gap:10px; align-items:center; width:100%; text-align:left; background:none; border:1px solid transparent; padding:4px 6px; }
+  .row > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row > span:last-child { text-align:right; }
+  div.row { cursor:default; }
+  .bar { height:8px; border-radius:4px; background:var(--line); overflow:hidden; display:block; }
+  .bar i { display:block; height:100%; background:var(--ac); }
   table { width:100%; border-collapse:collapse; }
   th, td { padding:8px 10px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th:first-child, td:first-child { text-align:left; }
-  th { color:var(--mut); font-weight:500; cursor:pointer; user-select:none; }
-  th:hover { color:var(--tx); }
+  th:first-child, td:first-child { text-align:left; position:sticky; left:0; background:var(--card); }
+  th { color:var(--mut); font-weight:500; }
+  th button { background:none; border:0; padding:0; color:inherit; }
+  th button:hover { color:var(--tx); }
+  tbody tr:hover td { background:#222b37; }
+  tfoot td { font-weight:600; border-bottom:0; }
+  td small { display:block; color:var(--mut); }
   .scroll { overflow-x:auto; }
-  .legend { display:flex; flex-direction:column; gap:6px; margin-top:12px; }
-  .legend div { display:flex; justify-content:space-between; }
-  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; }
-  .bar { height:8px; border-radius:4px; background:var(--line); overflow:hidden; min-width:80px; }
-  .bar i { display:block; height:100%; background:var(--ac); }
   .empty { color:var(--mut); padding:24px; text-align:center; }
-  input[type=search] { background:var(--bg); color:var(--tx); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; }
+  .note { color:var(--mut); font-size:12px; margin:0; }
+  #msg:empty { display:none; }
 </style>
 </head>
 <body>
 <header>
-  <div><h1>Portfolio Dashboard <span id="src" class="badge">sample data</span></h1></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
-    <label class="btn">Import JSON / CSV<input id="file" type="file" accept=".json,.csv" hidden></label>
+  <h1>Portfolio Dashboard <span id="src" class="badge">sample data</span></h1>
+  <div class="actions">
+    <label class="btn primary">Import JSON / CSV<input id="file" class="vh" type="file" accept=".json,.csv"></label>
+    <button id="export">Export</button>
     <button id="sample">Load sample</button>
-    <button id="export">Export JSON</button>
     <button id="clear">Clear</button>
   </div>
 </header>
 <main>
-  <div class="kpis" id="kpis"></div>
+  <p id="msg" class="note" role="status"></p>
+  <section class="kpis" id="kpis" aria-label="Summary"></section>
+  <section class="card"><div class="head"><h2>Highlights</h2></div><div class="insights" id="insights"></div></section>
   <div class="grid">
-    <div class="card"><h2>Allocation</h2><div id="donut"></div><div class="legend" id="legend"></div></div>
-    <div class="card"><h2>Top gainers &amp; losers (by P&amp;L %)</h2><div id="movers"></div></div>
+    <section class="card">
+      <div class="head"><h2>Allocation</h2>
+        <div class="seg" id="allocBy"><button data-v="sector" aria-pressed="true">By sector</button><button data-v="symbol" aria-pressed="false">By holding</button></div>
+      </div>
+      <div id="alloc"></div>
+    </section>
+    <section class="card"><div class="head"><h2>Profit &amp; loss by holding</h2></div><div id="movers"></div></section>
   </div>
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <h2 style="margin:0">Holdings</h2>
-      <input id="q" type="search" placeholder="Filter symbol / sector">
+  <section class="card">
+    <div class="head">
+      <h2>Holdings <span id="count"></span></h2>
+      <div class="actions">
+        <div class="seg" id="show"><button data-v="all" aria-pressed="true">All</button><button data-v="up" aria-pressed="false">Gainers</button><button data-v="dn" aria-pressed="false">Losers</button></div>
+        <select id="sector" aria-label="Sector"></select>
+        <input id="q" type="search" placeholder="Search symbol or name" aria-label="Search symbol or name">
+      </div>
     </div>
     <div class="scroll"><table id="tbl"></table></div>
-  </div>
-  <p style="color:var(--mut);font-size:12px">Data stays in your browser (saved to localStorage). Not investment advice.</p>
+  </section>
+  <p class="note">Data stays in your browser (saved to localStorage). Not investment advice.</p>
 </main>
 <script>
 // Holding shape: { symbol, name, sector, qty, avgPrice, ltp }
@@ -74,95 +103,168 @@ const SAMPLE = [
   {symbol:"TATAMOTORS", name:"Tata Motors", sector:"Auto", qty:50, avgPrice:900, ltp:780},
 ];
 const KEY = "portfolio.v1";
-let state = { holdings: [], live:false }, sort = {k:"value", d:-1}, filter = "";
+// Concentration thresholds (% of current value) that trigger a warning
+const MAX_STOCK = 25, MAX_SECTOR = 40;
+let state = { holdings: [], live:false }, sort = {k:"value", d:-1};
+let filter = "", show = "all", sectorFilter = "", allocBy = "sector";
 const $ = s => document.querySelector(s);
-const inr = n => "₹" + n.toLocaleString("en-IN", {maximumFractionDigits:2});
-const pct = n => (n>=0?"+":"") + n.toFixed(2) + "%";
-const cls = n => n>=0 ? "up" : "dn";
-const COLORS = ["#5aa9ff","#2ecc8f","#f5c451","#ff6b6b","#b78cff","#4fd1c5","#ff9f5a","#9aa5b1"];
+const inr = n => (n<0?"-":"") + "₹" + Math.abs(n).toLocaleString("en-IN", {maximumFractionDigits:2});
+const signed = n => (n>0?"+":"") + inr(n);
+const pct = n => (n>0?"+":"") + n.toFixed(2) + "%";
+const cls = n => n>0 ? "up" : n<0 ? "dn" : "";
+// imported text goes into innerHTML, so it must be escaped
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sum = (a,k) => a.reduce((t,r)=>t+r[k],0);
 
 function enrich(h) {
   const invested = h.qty*h.avgPrice, value = h.qty*h.ltp, pnl = value-invested;
   return {...h, invested, value, pnl, pnlPct: invested ? pnl/invested*100 : 0};
 }
+function groupBySector(rows) {
+  const m = new Map();
+  rows.forEach(r => m.set(r.sector, (m.get(r.sector)||0) + r.value));
+  return [...m].sort((a,b)=>b[1]-a[1]);
+}
 function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
-function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.holdings) state = s; else state = {holdings:SAMPLE, live:false}; } catch { state = {holdings:SAMPLE, live:false}; } }
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.holdings) { state = {holdings:normalize(s.holdings), live:s.live}; return; }
+  } catch {}
+  state = {holdings:SAMPLE, live:false};
+}
 
-function render() {
-  const rows = state.holdings.map(enrich);
-  const inv = rows.reduce((a,r)=>a+r.invested,0), val = rows.reduce((a,r)=>a+r.value,0), pnl = val-inv;
-  const best = [...rows].sort((a,b)=>b.pnlPct-a.pnlPct)[0];
-  $("#src").textContent = state.live ? "imported" : "sample data";
-  $("#src").className = "badge" + (state.live ? " live" : "");
+function renderSummary(rows, val) {
+  const inv = sum(rows,"invested"), pnl = val-inv, winners = rows.filter(r=>r.pnl>0).length;
   $("#kpis").innerHTML = [
-    ["Current value", inr(val), ""], ["Invested", inr(inv), ""],
-    ["Total P&L", inr(pnl), cls(pnl)], ["Returns", inv ? pct(pnl/inv*100) : "–", cls(pnl)],
-    ["Holdings", rows.length, ""], ["Best performer", best ? `${best.symbol} ${pct(best.pnlPct)}` : "–", best ? cls(best.pnlPct) : ""],
-  ].map(([l,v,c])=>`<div class="card kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div></div>`).join("");
+    ["Current value", inr(val), `Invested ${inr(inv)}`, "", "main"],
+    ["Total P&L", signed(pnl), inv ? `${pct(pnl/inv*100)} on invested` : "–", cls(pnl), ""],
+    ["Holdings", rows.length, `${winners} in profit · ${rows.filter(r=>r.pnl<0).length} in loss`, "", ""],
+  ].map(([l,v,s,c,m])=>`<div class="card kpi ${m}"><h2>${l}</h2><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join("");
+}
 
-  // allocation by sector
-  const bySector = {};
-  rows.forEach(r => bySector[r.sector||"Other"] = (bySector[r.sector||"Other"]||0) + r.value);
-  const sectors = Object.entries(bySector).sort((a,b)=>b[1]-a[1]);
-  let acc = 0; const R = 70, C = 2*Math.PI*R;
-  const arcs = sectors.map(([,v],i) => {
-    const f = val ? v/val : 0, d = `<circle r="${R}" cx="90" cy="90" fill="none" stroke="${COLORS[i%COLORS.length]}" stroke-width="28" stroke-dasharray="${f*C} ${C}" stroke-dashoffset="${-acc*C}" transform="rotate(-90 90 90)"/>`;
-    acc += f; return d;
-  }).join("");
-  $("#donut").innerHTML = val ? `<svg viewBox="0 0 180 180" width="180" style="display:block;margin:auto">${arcs}<text x="90" y="95" text-anchor="middle" fill="#e6edf3" font-size="13">${sectors.length} sectors</text></svg>` : `<div class="empty">No holdings</div>`;
-  $("#legend").innerHTML = sectors.map(([s,v],i)=>`<div><span><span class="dot" style="background:${COLORS[i%COLORS.length]}"></span>${s}</span><span>${(v/val*100).toFixed(1)}%</span></div>`).join("");
+function renderInsights(rows, val) {
+  if (!rows.length) { $("#insights").innerHTML = `<div class="empty">Import holdings to see insights</div>`; return; }
+  const out = [], by = [...rows].sort((a,b)=>b.pnlPct-a.pnlPct);
+  rows.filter(r=>val && r.value/val*100 > MAX_STOCK).forEach(r =>
+    out.push(["warn", `${r.symbol} is ${(r.value/val*100).toFixed(1)}% of portfolio`, `Single holding above ${MAX_STOCK}%`]));
+  groupBySector(rows).filter(([,v])=>val && v/val*100 > MAX_SECTOR).forEach(([s,v]) =>
+    out.push(["warn", `${s} is ${(v/val*100).toFixed(1)}% of portfolio`, `Single sector above ${MAX_SECTOR}%`]));
+  const losers = rows.filter(r=>r.pnl<0), worst = by[by.length-1], best = by[0];
+  if (losers.length) out.push(["bad", `${signed(sum(losers,"pnl"))} unrealised loss`, `Across ${losers.length} holding${losers.length>1?"s":""}; worst is ${worst.symbol} at ${pct(worst.pnlPct)}`]);
+  if (best.pnl>0) out.push(["good", `${best.symbol} ${pct(best.pnlPct)}`, `Best performer, ${signed(best.pnl)}`]);
+  $("#insights").innerHTML = out.length ? out.map(([c,t,s])=>`<div class="insight ${c}"><b>${esc(t)}</b><span>${esc(s)}</span></div>`).join("") : `<div class="empty">Nothing to flag</div>`;
+}
 
-  // movers
-  const mv = [...rows].sort((a,b)=>b.pnlPct-a.pnlPct), maxAbs = Math.max(1,...rows.map(r=>Math.abs(r.pnlPct)));
-  $("#movers").innerHTML = rows.length ? mv.map(r=>`<div style="display:flex;align-items:center;gap:10px;margin:6px 0"><span style="width:100px">${r.symbol}</span><div class="bar" style="flex:1"><i style="width:${Math.abs(r.pnlPct)/maxAbs*100}%;background:var(--${r.pnl>=0?'up':'dn'})"></i></div><span class="${cls(r.pnl)}" style="width:70px;text-align:right">${pct(r.pnlPct)}</span></div>`).join("") : `<div class="empty">No holdings</div>`;
+function renderAlloc(rows, val) {
+  const list = allocBy==="sector" ? groupBySector(rows) : rows.map(r=>[r.symbol,r.value]).sort((a,b)=>b[1]-a[1]);
+  const tag = allocBy==="sector" ? "button" : "div";
+  $("#alloc").innerHTML = val ? list.map(([n,v])=>`<${tag} class="row" data-n="${esc(n)}" title="${esc(n)}: ${inr(v)}"${tag==="button"?` aria-pressed="${sectorFilter===n}"`:""}><span>${esc(n)}</span><span class="bar"><i style="width:${v/val*100}%"></i></span><span>${(v/val*100).toFixed(1)}%</span></${tag}>`).join("") : `<div class="empty">No holdings</div>`;
+}
 
-  // table
-  const cols = [["symbol","Symbol"],["sector","Sector"],["qty","Qty"],["avgPrice","Avg"],["ltp","LTP"],["invested","Invested"],["value","Value"],["pnl","P&L"],["pnlPct","P&L %"],["w","Weight"]];
-  const q = filter.toLowerCase();
-  const view = rows.filter(r=>!q||r.symbol.toLowerCase().includes(q)||(r.sector||"").toLowerCase().includes(q))
+function renderMovers(rows) {
+  const max = Math.max(1,...rows.map(r=>Math.abs(r.pnl)));
+  $("#movers").innerHTML = rows.length ? [...rows].sort((a,b)=>b.pnl-a.pnl).map(r=>`<div class="row" title="${esc(r.symbol)}: ${pct(r.pnlPct)}"><span>${esc(r.symbol)}</span><span class="bar"><i style="width:${Math.abs(r.pnl)/max*100}%;background:var(--${r.pnl>=0?'up':'dn'})"></i></span><span class="${cls(r.pnl)}">${signed(r.pnl)}</span></div>`).join("") : `<div class="empty">No holdings</div>`;
+}
+
+function renderTable(rows, val) {
+  const cols = [["symbol","Symbol"],["sector","Sector"],["qty","Qty"],["avgPrice","Avg price"],["ltp","LTP"],["invested","Invested"],["value","Value"],["pnl","P&L"],["pnlPct","P&L %"],["w","Weight"]];
+  const q = filter.trim().toLowerCase();
+  const view = rows.filter(r =>
+      (!q || `${r.symbol} ${r.name} ${r.sector}`.toLowerCase().includes(q)) &&
+      (!sectorFilter || r.sector===sectorFilter) &&
+      (show==="all" || (show==="up" ? r.pnl>0 : r.pnl<0)))
     .map(r=>({...r, w: val ? r.value/val*100 : 0}))
     .sort((a,b)=>{ const x=a[sort.k], y=b[sort.k]; return (typeof x==="string" ? x.localeCompare(y) : x-y)*sort.d; });
-  $("#tbl").innerHTML = `<thead><tr>${cols.map(([k,l])=>`<th data-k="${k}">${l}${sort.k===k?(sort.d>0?" ▲":" ▼"):""}</th>`).join("")}</tr></thead><tbody>` +
-    view.map(r=>`<tr><td title="${r.name||""}">${r.symbol}</td><td>${r.sector||""}</td><td>${r.qty}</td><td>${inr(r.avgPrice)}</td><td>${inr(r.ltp)}</td><td>${inr(r.invested)}</td><td>${inr(r.value)}</td><td class="${cls(r.pnl)}">${inr(r.pnl)}</td><td class="${cls(r.pnl)}">${pct(r.pnlPct)}</td><td><div class="bar"><i style="width:${r.w}%"></i></div></td></tr>`).join("") + `</tbody>`;
-  document.querySelectorAll("th").forEach(th=>th.onclick=()=>{ const k=th.dataset.k; sort = {k, d: sort.k===k ? -sort.d : -1}; render(); });
+  const inv = sum(view,"invested"), v = sum(view,"value"), pnl = v-inv;
+  $("#count").textContent = view.length===rows.length ? `(${rows.length})` : `(${view.length} of ${rows.length})`;
+  $("#tbl").innerHTML = `<thead><tr>${cols.map(([k,l])=>`<th aria-sort="${sort.k!==k?"none":sort.d>0?"ascending":"descending"}"><button data-k="${k}">${l}${sort.k===k?(sort.d>0?" ▲":" ▼"):""}</button></th>`).join("")}</tr></thead><tbody>` +
+    (view.length ? view.map(r=>`<tr><td>${esc(r.symbol)}<small>${esc(r.name)}</small></td><td>${esc(r.sector)}</td><td>${r.qty}</td><td>${inr(r.avgPrice)}</td><td>${inr(r.ltp)}</td><td>${inr(r.invested)}</td><td>${inr(r.value)}</td><td class="${cls(r.pnl)}">${signed(r.pnl)}</td><td class="${cls(r.pnl)}">${pct(r.pnlPct)}</td><td>${r.w.toFixed(1)}%</td></tr>`).join("") : `<tr><td colspan="${cols.length}" class="empty">No matching holdings</td></tr>`) +
+    `</tbody>` + (view.length ? `<tfoot><tr><td>Total</td><td></td><td></td><td></td><td></td><td>${inr(inv)}</td><td>${inr(v)}</td><td class="${cls(pnl)}">${signed(pnl)}</td><td class="${cls(pnl)}">${inv?pct(pnl/inv*100):"–"}</td><td>${val?(v/val*100).toFixed(1):"0.0"}%</td></tr></tfoot>` : "");
+}
+
+function render() {
+  const rows = state.holdings.map(enrich), val = sum(rows,"value");
+  const sectors = [...new Set(rows.map(r=>r.sector))].sort();
+  if (!sectors.includes(sectorFilter)) sectorFilter = "";
+  $("#sector").innerHTML = `<option value="">All sectors</option>` + sectors.map(s=>`<option${s===sectorFilter?" selected":""}>${esc(s)}</option>`).join("");
+  $("#src").textContent = !rows.length ? "empty" : state.live ? "imported" : "sample data";
+  $("#src").className = "badge" + (state.live && rows.length ? " live" : "");
+  renderSummary(rows, val); renderInsights(rows, val); renderAlloc(rows, val); renderMovers(rows); renderTable(rows, val);
 }
 
 // ---- parsing: accepts array, or {holdings:[...]}; field names are matched loosely ----
 function pick(o, names) { for (const n of names) for (const k of Object.keys(o)) if (k.toLowerCase().replace(/[^a-z]/g,"")===n) return o[k]; }
+// accepts "₹2,400.50"; blank or missing is NaN, not 0
+function num(v) { if (typeof v==="number") return v; const t = String(v ?? "").replace(/[₹,\s]/g,""); return t ? Number(t) : NaN; }
 function normalize(list) {
   return list.map(o => ({
-    symbol: String(pick(o,["symbol","ticker","tradingsymbol","stock","scrip"]) ?? "").toUpperCase(),
-    name: pick(o,["name","companyname","company"]) ?? "",
-    sector: pick(o,["sector","industry"]) ?? "Other",
-    qty: +pick(o,["qty","quantity","units","shares"]),
-    avgPrice: +pick(o,["avgprice","averageprice","avgcost","buyprice","avgbuyprice","averagecost"]),
-    ltp: +pick(o,["ltp","price","lastprice","currentprice","cmp"]),
+    symbol: String(pick(o,["symbol","ticker","tradingsymbol","stock","scrip"]) ?? "").trim().toUpperCase(),
+    name: String(pick(o,["name","companyname","company"]) ?? ""),
+    sector: String(pick(o,["sector","industry"]) || "Other"),
+    qty: num(pick(o,["qty","quantity","units","shares"])),
+    avgPrice: num(pick(o,["avgprice","averageprice","avgcost","buyprice","avgbuyprice","averagecost"])),
+    ltp: num(pick(o,["ltp","price","lastprice","currentprice","cmp"])),
   })).filter(h => h.symbol && isFinite(h.qty) && isFinite(h.avgPrice) && isFinite(h.ltp));
 }
+// same symbol on several rows (lots / brokers) becomes one holding with a weighted average price
+function merge(list) {
+  const m = new Map();
+  for (const h of list) {
+    const p = m.get(h.symbol);
+    if (!p) { m.set(h.symbol, {...h}); continue; }
+    const qty = p.qty+h.qty;
+    p.avgPrice = qty ? (p.qty*p.avgPrice + h.qty*h.avgPrice)/qty : 0;
+    p.qty = qty;
+  }
+  return [...m.values()];
+}
+// handles quoted fields such as "Tata, Ltd" or "2,400"
 function parseCSV(t) {
-  const [head, ...lines] = t.trim().split(/\r?\n/);
-  const keys = head.split(",").map(s=>s.trim());
-  return lines.map(l => Object.fromEntries(l.split(",").map((v,i)=>[keys[i], v.trim()])));
+  const rows = [[]]; let cell = "", quoted = false;
+  t = t.replace(/^\uFEFF/,"").trim();
+  for (let i=0; i<t.length; i++) {
+    const c = t[i];
+    if (quoted) { if (c!=='"') cell += c; else if (t[i+1]==='"') { cell += '"'; i++; } else quoted = false; }
+    else if (c==='"') quoted = true;
+    else if (c===",") { rows.at(-1).push(cell); cell = ""; }
+    else if (c==="\n") { rows.at(-1).push(cell); cell = ""; rows.push([]); }
+    else if (c!=="\r") cell += c;
+  }
+  rows.at(-1).push(cell);
+  const [head, ...body] = rows;
+  return body.map(r => Object.fromEntries(head.map((k,i)=>[k.trim(), (r[i] ?? "").trim()])));
 }
 $("#file").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   const t = await f.text();
   try {
-    let data = f.name.endsWith(".csv") ? parseCSV(t) : JSON.parse(t);
+    let data = f.name.toLowerCase().endsWith(".csv") ? parseCSV(t) : JSON.parse(t);
     if (!Array.isArray(data)) data = data.holdings || data.data || [];
-    const h = normalize(data);
-    if (!h.length) throw new Error("no valid holdings (need symbol, qty, avgPrice, ltp)");
-    state = {holdings:h, live:true}; save(); render();
+    const valid = normalize(data);
+    if (!valid.length) throw new Error("no valid holdings (need symbol, qty, avgPrice, ltp)");
+    state = {holdings:merge(valid), live:true}; save(); render();
+    const skipped = data.length - valid.length, merged = valid.length - state.holdings.length;
+    $("#msg").textContent = `Imported ${state.holdings.length} holding${state.holdings.length===1?"":"s"} from ${f.name}.` +
+      (merged ? ` Merged ${merged} duplicate rows.` : "") + (skipped ? ` Skipped ${skipped} rows with missing or invalid values.` : "");
   } catch (err) { alert("Import failed: " + err.message); }
   e.target.value = "";
 };
-$("#sample").onclick = () => { state = {holdings:SAMPLE, live:false}; save(); render(); };
-$("#clear").onclick = () => { state = {holdings:[], live:true}; save(); render(); };
+function replace(next) { state = next; save(); $("#msg").textContent = ""; render(); }
+$("#sample").onclick = () => { if (!state.live || !state.holdings.length || confirm("Replace your imported holdings with sample data?")) replace({holdings:SAMPLE, live:false}); };
+$("#clear").onclick = () => { if (confirm("Remove all holdings from this browser?")) replace({holdings:[], live:true}); };
 $("#export").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(state.holdings,null,2)],{type:"application/json"}));
   a.download = "portfolio.json"; a.click();
 };
+function press(group, btn) { group.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b===btn)); }
+$("#show").onclick = e => { const b = e.target.closest("button"); if (!b) return; show = b.dataset.v; press($("#show"), b); render(); };
+$("#allocBy").onclick = e => { const b = e.target.closest("button"); if (!b) return; allocBy = b.dataset.v; press($("#allocBy"), b); render(); };
+// clicking a sector bar filters the table; clicking it again clears the filter
+$("#alloc").onclick = e => { const b = e.target.closest("button.row"); if (!b) return; sectorFilter = sectorFilter===b.dataset.n ? "" : b.dataset.n; render(); };
+$("#tbl").onclick = e => { const b = e.target.closest("th button"); if (!b) return; const k = b.dataset.k; sort = {k, d: sort.k===k ? -sort.d : -1}; render(); $(`#tbl button[data-k="${k}"]`).focus(); };
+$("#sector").onchange = e => { sectorFilter = e.target.value; render(); };
 $("#q").oninput = e => { filter = e.target.value; render(); };
 load(); render();
 </script>
