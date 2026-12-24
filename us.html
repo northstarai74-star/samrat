@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="300">
+<title>US Portfolio Tracker</title>
+<style>
+  :root { --bg:#0f1419; --card:#1a212b; --line:#2a3440; --tx:#e6edf3; --mut:#8b98a5; --up:#2ecc8f; --dn:#ff6b6b; --ac:#5aa9ff; }
+  body { margin:0; font:14px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--tx); }
+  main { max-width:1000px; margin:auto; padding:24px; }
+  h1 { font-size:20px; margin:0; } h2 { font-size:14px; color:var(--mut); margin:0 0 10px; }
+  a { color:var(--ac); } .mut { color:var(--mut); } .up { color:var(--up); } .dn { color:var(--dn); }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:16px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:12px; }
+  .kpis .card { margin:0; } .v { font-size:22px; font-weight:600; }
+  table { width:100%; border-collapse:collapse; } th,td { padding:8px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th:first-child,td:first-child { text-align:left; } th { color:var(--mut); font-weight:500; }
+  .scroll { overflow-x:auto; }
+  .tag { display:inline-block; min-width:52px; font-weight:700; }
+  .SELL { color:var(--dn); } .BUY { color:var(--up); } .WATCH { color:#f5c451; }
+</style>
+</head>
+<body>
+<main>
+  <h1>US Portfolio Tracker</h1>
+  <div id="meta" class="mut"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="card"><h2>Agent signals</h2><div id="alerts"></div></div>
+  <div class="card scroll"><h2>Plan vs actual</h2><table id="tbl"></table></div>
+  <div class="card" id="briefCard" hidden><h2>AI briefing</h2><div id="brief" style="white-space:pre-wrap"></div></div>
+  <p class="mut">Alerts only, no orders are placed. Prices may be delayed. Not investment advice. <a href="index.html">Indian holdings dashboard</a></p>
+</main>
+<script src="data/state.js"></script>
+<script>
+const S = window.AGENT_STATE;
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const inr = n => n == null ? "–" : "₹" + Math.round(n).toLocaleString("en-IN");
+const usd = n => n == null ? "–" : "$" + n.toFixed(2);
+
+if (!S) {
+  $("meta").innerHTML = "No data yet. Run <code>python3 agent/watch.py</code>, then reload.";
+} else {
+  const c = S.config;
+  const parked = c.parked.reduce((a, p) => a + p.value_inr, 0);
+  const invested = S.rows.reduce((a, r) => a + (r.invested_inr || 0), 0);
+  const unpriced = S.rows.some(r => r.qty > 0 && r.value_inr == null);
+  const value = unpriced ? null : S.rows.reduce((a, r) => a + (r.value_inr || 0), 0);
+  const pnl = value == null ? null : value - invested;
+  $("meta").textContent = `Last check ${new Date(S.updated).toLocaleString()} · USD/INR ${S.fx ? S.fx.toFixed(2) : "unavailable"}` +
+    (S.errors.length ? ` · ${S.errors.length} fetch error(s): ${S.errors.join("; ")}` : "");
+  $("kpis").innerHTML = [
+    ["Capital", inr(c.capital_inr), ""], ["Gold + HDFC", inr(parked), ""], ["Invested in US", inr(invested), ""],
+    ["US value", inr(value), ""], ["US P&L", inr(pnl), pnl > 0 ? "up" : pnl < 0 ? "dn" : ""],
+    ["Cash not yet invested", inr(c.capital_inr - c.parked.reduce((a, p) => a + p.invested_inr, 0) - invested), ""],
+  ].map(([l, v, k]) => `<div class="card"><div class="mut">${l}</div><div class="v ${k}">${v}</div></div>`).join("");
+  $("alerts").innerHTML = S.alerts.length
+    ? S.alerts.map(a => `<div><span class="tag ${esc(a.kind)}">${esc(a.kind)}</span> ${esc(a.message)}</div>`).join("")
+    : `<span class="mut">${S.errors.length ? "Some prices could not be fetched, so signals are incomplete." : "No signals."}</span>`;
+  $("tbl").innerHTML = "<thead><tr>" + ["Stock","Target","Budget","Invested","Qty","Avg","Price","Value","Can still buy"].map(h => `<th>${h}</th>`).join("") + "</tr></thead><tbody>" +
+    S.rows.map(r => `<tr><td title="${esc(r.name)}">${esc(r.symbol)}</td><td>${r.target_pct}%</td><td>${inr(r.budget_inr)}</td><td>${inr(r.invested_inr)}</td><td>${r.qty}</td><td>${usd(r.qty ? r.avg_usd : null)}</td><td>${usd(r.quote?.price)}</td><td>${inr(r.value_inr)}</td><td>${r.buyable_qty == null ? "–" : r.buyable_qty.toFixed(4) + " sh"}</td></tr>`).join("") +
+    (c.unassigned_pct ? `<tr><td class="mut">Not decided</td><td>${c.unassigned_pct}%</td><td>${inr(c.capital_inr * c.unassigned_pct / 100)}</td><td colspan="6"></td></tr>` : "") + "</tbody>";
+  if (S.brief) { $("briefCard").hidden = false; $("brief").textContent = S.brief; }
+}
+</script>
+</body>
+</html>

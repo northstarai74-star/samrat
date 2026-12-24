@@ -13,3 +13,25 @@ Open it in a browser; data stays in localStorage. It starts with **sample data**
 3. In the dashboard click **Import JSON / CSV** and choose the file.
 
 Field names are matched loosely (`quantity`, `averagePrice`, `lastPrice`, ... also work).
+
+## US market tracker
+
+`us.html` shows the plan against what you hold; `agent/watch.py` checks prices and raises SELL / BUY / WATCH
+signals. **It only alerts. You place orders yourself in your broker app.**
+
+```bash
+python3 agent/watch.py              # check once, then open us.html
+python3 agent/watch.py --loop 15    # keep checking every 15 minutes
+```
+
+**After each buy or sell**, update that stock in `portfolio.json`: `qty`, `avg_usd` (average price in dollars) and
+`invested_inr` (rupees it cost you). Stop-loss and take-profit signals need `qty` and `avg_usd`.
+Change `rules` there to make signals tighter or looser; the defaults are placeholders, not recommendations.
+
+Optional:
+- **Phone alerts:** set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (create a bot with @BotFather).
+- **AI news briefing:** `pip install anthropic`, set `ANTHROPIC_API_KEY`, add `--brief`. API use is billed.
+  Only tickers and signal text are sent, not your quantities (signal text can include average price and unused budget).
+
+Prices come from Yahoo Finance's unofficial endpoint: they can be delayed or stop working.
+Tests: `python3 -m unittest discover tests`
